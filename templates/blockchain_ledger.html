@@ -1,0 +1,401 @@
+{% extends "base.html" %}
+
+{% block title %}Blockchain Ledger{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-primary text-white shadow">
+                <div class="card-body py-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h2 class="mb-1"><i class="fas fa-link me-2"></i>Blockchain Document Ledger</h2>
+                            <p class="lead mb-0">Secure, immutable verification of system records.</p>
+                        </div>
+                        <i class="fas fa-shield-alt fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <a href="{{ url_for('regenerate_all_hashes') }}" class="btn btn-warning" 
+                       onclick="return confirm('This will regenerate all blockchain hashes. Continue?')">
+                        <i class="fas fa-sync-alt me-2"></i>Regenerate All Hashes
+                    </a>
+                    <small class="text-muted ms-3">Use this if you're experiencing verification issues</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Jobs Ledger -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 text-primary"><i class="fas fa-briefcase me-2"></i>Job Postings</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Job Title</th>
+                            <th>Date Posted</th>
+                            <th>Blockchain Hash</th>
+                            <th>Integrity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for job in jobs %}
+                        <tr>
+                            <td>{{ job.id }}</td>
+                            <td><strong>{{ job.title }}</strong></td>
+                            <td>{{ job.posted_date.strftime('%Y-%m-%d') }}</td>
+                            <td>
+                                <code class="small text-muted" title="{{ job.blockchain_hash }}">
+                                    {{ job.blockchain_hash[:16] }}...{{ job.blockchain_hash[-8:] }}
+                                </code>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('verify_document', doc_type='job', doc_id=job.id) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-search me-1"></i>Verify
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Resumes Ledger -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 text-success"><i class="fas fa-file-alt me-2"></i>Candidate Resumes</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Candidate Name</th>
+                            <th>ATS Score</th>
+                            <th>Hash</th>
+                            <th>Verification</th>
+                            <th>Authenticity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for resume in resumes %}
+                        <tr>
+                            <td>{{ resume.id }}</td>
+                            <td><strong>{{ resume.full_name }}</strong></td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if resume.ats_score and resume.ats_score > 80 else 'warning' if resume.ats_score and resume.ats_score > 60 else 'secondary' }}">
+                                    {{ resume.ats_score|round(1) if resume.ats_score else 'N/A' }}%
+                                </span>
+                            </td>
+                            <td>
+                                <code class="small text-muted" title="{{ resume.blockchain_hash }}">
+                                    {{ resume.blockchain_hash[:16] if resume.blockchain_hash else 'No hash' }}...
+                                </code>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('verify_document', doc_type='resume', doc_id=resume.id) }}" class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-link me-1"></i>Verify Hash
+                                </a>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-warning check-auth-btn" 
+                                        data-resume-id="{{ resume.id }}"
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#authModal">
+                                    <i class="fas fa-user-check me-1"></i>Check Content
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Applications Ledger -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 text-info"><i class="fas fa-file-signature me-2"></i>Submitted Applications</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>App ID</th>
+                            <th>Candidate</th>
+                            <th>Job</th>
+                            <th>Match Score</th>
+                            <th>Hash</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for app in applications %}
+                        <tr>
+                            <td>#{{ app.id }}</td>
+                            <td>{{ app.candidate.full_name if app.candidate else 'Unknown' }}</td>
+                            <td>{{ app.job.title if app.job else 'Unknown' }}</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 me-2" style="height: 8px;">
+                                        <div class="progress-bar bg-info" style="width: {{ app.match_score or 0 }}%"></div>
+                                    </div>
+                                    <span>{{ (app.match_score|round) if app.match_score else 'N/A' }}%</span>
+                                </div>
+                            </td>
+                            <td>
+                                <code class="small text-muted" title="{{ app.blockchain_hash }}">
+                                    {{ app.blockchain_hash[:16] if app.blockchain_hash else 'No hash' }}...
+                                </code>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('verify_document', doc_type='application', doc_id=app.id) }}" class="btn btn-sm btn-outline-info">
+                                    <i class="fas fa-fingerprint me-1"></i>Verify
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Resume Authenticity Modal -->
+<div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title text-white"><i class="fas fa-shield-alt me-2"></i>AI Authenticity Analysis</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Loading State -->
+                <div id="authLoading" class="text-center py-5">
+                    <div class="spinner-border text-warning" style="width: 3rem; height: 3rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3 text-muted">Performing forensic content analysis...</p>
+                </div>
+                
+                <!-- Results State -->
+                <div id="authResult" style="display: none;">
+                    <div class="text-center mb-4">
+                        <div id="authIcon" class="mb-3"></div>
+                        <h3 id="authTitle" class="fw-bold"></h3>
+                        <p id="authMessage" class="lead text-muted"></p>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-7">
+                            <h6 class="fw-bold mb-3">Analysis Factors</h6>
+                            <div id="authDetails"></div>
+                            
+                            <div class="mt-4">
+                                <label class="form-label fw-bold">Overall Authenticity Score</label>
+                                <div class="progress" style="height: 25px;">
+                                    <div id="authScoreBar" class="progress-bar" role="progressbar" style="width: 0%">0%</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <h6 class="fw-bold mb-3 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Issues Detected</h6>
+                            <div id="authRedFlags"></div>
+                            <div id="authWarnings" class="mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log("Blockchain ledger page loaded");
+    
+    // Add click handlers to all check buttons
+    document.querySelectorAll('.check-auth-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const resumeId = this.dataset.resumeId;
+            const row = this.closest('tr');
+            const candidateName = row ? row.cells[1].innerText : 'Unknown';
+            
+            console.log("Checking resume ID:", resumeId, "Candidate:", candidateName);
+            
+            // Get modal elements
+            const loadingEl = document.getElementById('authLoading');
+            const resultEl = document.getElementById('authResult');
+            
+            // Reset and show loading
+            loadingEl.style.display = 'block';
+            resultEl.style.display = 'none';
+            
+            // Clear previous results
+            document.getElementById('authDetails').innerHTML = '';
+            document.getElementById('authRedFlags').innerHTML = '';
+            document.getElementById('authWarnings').innerHTML = '';
+            document.getElementById('authScoreBar').style.width = '0%';
+            document.getElementById('authScoreBar').innerText = '0%';
+            
+            // Make the API call
+            fetch(`/check_resume_authenticity/${resumeId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => {
+                console.log("Response status:", response.status);
+                if (!response.ok) {
+                    return response.json().then(err => {
+                        throw new Error(err.error || `Server error: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log("Data received:", data);
+                
+                // Hide loading, show results
+                loadingEl.style.display = 'none';
+                resultEl.style.display = 'block';
+                
+                // Get elements
+                const icon = document.getElementById('authIcon');
+                const title = document.getElementById('authTitle');
+                const message = document.getElementById('authMessage');
+                const scoreBar = document.getElementById('authScoreBar');
+                
+                // Get score
+                const score = Math.round(data.score || data.overall_score || 0);
+                
+                // Set status visuals
+                if (data.status === 'authentic') {
+                    icon.innerHTML = '<i class="fas fa-check-circle text-success" style="font-size: 4rem;"></i>';
+                    title.innerText = 'AUTHENTIC';
+                    title.className = 'fw-bold text-success';
+                    scoreBar.className = 'progress-bar bg-success';
+                } else if (data.status === 'suspicious') {
+                    icon.innerHTML = '<i class="fas fa-exclamation-triangle text-warning" style="font-size: 4rem;"></i>';
+                    title.innerText = 'SUSPICIOUS';
+                    title.className = 'fw-bold text-warning';
+                    scoreBar.className = 'progress-bar bg-warning';
+                } else {
+                    icon.innerHTML = '<i class="fas fa-times-circle text-danger" style="font-size: 4rem;"></i>';
+                    title.innerText = 'POTENTIALLY FAKE';
+                    title.className = 'fw-bold text-danger';
+                    scoreBar.className = 'progress-bar bg-danger';
+                }
+                
+                // Set message and score
+                message.innerText = data.message || 'Analysis complete';
+                scoreBar.style.width = score + '%';
+                scoreBar.innerText = score + '%';
+                
+                // Display analysis factors
+                let detailsHtml = '';
+                if (data.details) {
+                    for (const [key, value] of Object.entries(data.details)) {
+                        const percentage = Math.round(value);
+                        let barColor = 'bg-success';
+                        if (percentage < 60) barColor = 'bg-danger';
+                        else if (percentage < 75) barColor = 'bg-warning';
+                        
+                        const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        
+                        detailsHtml += `
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>${formattedKey}</span>
+                                    <span class="badge ${barColor}">${percentage}%</span>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar ${barColor}" style="width: ${percentage}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+                document.getElementById('authDetails').innerHTML = detailsHtml;
+                
+                // Display red flags
+                if (data.red_flags && data.red_flags.length > 0) {
+                    let flagsHtml = '<div class="alert alert-danger"><strong>⛔ Red Flags:</strong><ul class="mb-0 mt-2">';
+                    data.red_flags.forEach(flag => {
+                        flagsHtml += `<li>${flag}</li>`;
+                    });
+                    flagsHtml += '</ul></div>';
+                    document.getElementById('authRedFlags').innerHTML = flagsHtml;
+                } else {
+                    document.getElementById('authRedFlags').innerHTML = '<div class="alert alert-success"><small>✓ No red flags detected</small></div>';
+                }
+                
+                // Display warnings
+                if (data.warnings && data.warnings.length > 0) {
+                    let warningsHtml = '<div class="alert alert-warning"><strong>⚠️ Warnings:</strong><ul class="mb-0 mt-2">';
+                    data.warnings.forEach(warning => {
+                        warningsHtml += `<li>${warning}</li>`;
+                    });
+                    warningsHtml += '</ul></div>';
+                    document.getElementById('authWarnings').innerHTML = warningsHtml;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                loadingEl.innerHTML = `
+                    <div class="text-center text-danger py-4">
+                        <i class="fas fa-exclamation-circle fa-3x mb-3"></i>
+                        <h5>Error Loading Analysis</h5>
+                        <p class="small">${error.message}</p>
+                        <button class="btn btn-sm btn-outline-danger mt-2" onclick="location.reload()">
+                            <i class="fas fa-sync-alt me-1"></i>Retry
+                        </button>
+                    </div>
+                `;
+            });
+        });
+    });
+});
+
+// Reset modal when closed
+document.getElementById('authModal').addEventListener('hidden.bs.modal', function () {
+    document.getElementById('authLoading').style.display = 'block';
+    document.getElementById('authResult').style.display = 'none';
+    document.getElementById('authLoading').innerHTML = `
+        <div class="text-center py-5">
+            <div class="spinner-border text-warning" style="width: 3rem; height: 3rem;" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-3 text-muted">Performing forensic content analysis...</p>
+        </div>
+    `;
+});
+</script>
+{% endblock %}

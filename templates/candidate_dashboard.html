@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Candidate Dashboard{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Welcome Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h2 class="mb-3"><i class="fas fa-tachometer-alt me-2"></i>Candidate Dashboard</h2>
+                    <p class="lead mb-0">Welcome back, {{ current_user.full_name }}! Find your dream job with AI assistance.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card h-100 text-center">
+                <div class="card-body">
+                    <i class="fas fa-file-alt fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">Resume Builder</h5>
+                    <p class="card-text text-muted">Create an ATS-optimized resume with AI assistance</p>
+                    {% if has_resume %}
+                        <a href="{{ url_for('view_resume', resume_id=current_user.resumes[0].id) }}" class="btn btn-outline-primary">View Resume</a>
+                    {% else %}
+                        <a href="{{ url_for('create_resume') }}" class="btn btn-primary">Create Resume</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card h-100 text-center">
+                <div class="card-body">
+                    <i class="fas fa-star fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">Job Recommendations</h5>
+                    <p class="card-text text-muted">Get personalized job matches based on your skills</p>
+                    <a href="{{ url_for('job_recommendations') }}" class="btn btn-primary">View Recommendations</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card h-100 text-center">
+                <div class="card-body">
+                    <i class="fas fa-smile fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">Confidence Analyzer</h5>
+                    <p class="card-text text-muted">Practice interviews with real-time confidence feedback</p>
+                    <a href="{{ url_for('confidence_analyzer') }}" class="btn btn-primary">Start Analysis</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Recommendations -->
+    {% if recommendations %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-star me-2 text-warning"></i>Recommended for You</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for job, score in recommendations %}
+                        <div class="col-md-6">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h5 class="card-title mb-0">{{ job.title }}</h5>
+                                        <span class="badge bg-success">{{ score }}% Match</span>
+                                    </div>
+                                    <p class="text-muted small mb-2">
+                                        <i class="fas fa-map-marker-alt me-1"></i>{{ job.location }}
+                                        <span class="mx-2">|</span>
+                                        <i class="fas fa-briefcase me-1"></i>{{ job.job_type }}
+                                    </p>
+                                    <p class="card-text">{{ job.description[:150] }}...</p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-primary">{{ job.salary_range }}</span>
+                                        <a href="{{ url_for('job_details', job_id=job.id) }}" class="btn btn-sm btn-outline-primary">
+                                            View Details
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Applications Status -->
+    {% if applications %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-file-signature me-2 text-primary"></i>Your Applications</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Job Title</th>
+                                    <th>Company</th>
+                                    <th>Applied Date</th>
+                                    <th>Match Score</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for application in applications %}
+                                <tr>
+                                    <td>{{ application.job.title }}</td>
+                                    <td>{{ application.job.location }}</td>
+                                    <td>{{ application.applied_date.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar bg-success" style="width: {{ application.match_score }}%">
+                                                {{ application.match_score }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if application.status == 'pending' %}
+                                            <span class="badge bg-warning">Pending</span>
+                                        {% elif application.status == 'reviewed' %}
+                                            <span class="badge bg-info">Reviewed</span>
+                                        {% elif application.status == 'shortlisted' %}
+                                            <span class="badge bg-success">Shortlisted</span>
+                                        {% elif application.status == 'rejected' %}
+                                            <span class="badge bg-danger">Rejected</span>
+                                        {% elif application.status == 'hired' %}
+                                            <span class="badge bg-primary">Hired</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('verify_document', doc_type='application', doc_id=application.id) }}" class="btn btn-sm btn-outline-info" title="Verify Blockchain">
+                                            <i class="fas fa-link"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

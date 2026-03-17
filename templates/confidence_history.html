@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Confidence Analysis History{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h3 class="mb-3"><i class="fas fa-history me-2"></i>Confidence Analysis History</h3>
+                    <p class="lead mb-0">Track your interview confidence progress over time</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-body">
+                    {% if analysis %}
+                        <div class="text-center mb-4">
+                            <h2>Latest Analysis Results</h2>
+                            <div class="display-1 text-primary">{{ analysis.overall_score }}%</div>
+                            <p class="lead">Overall Confidence Score</p>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <h5>Confidence Factors</h5>
+                                {% for factor, score in analysis.factors.items() %}
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between">
+                                        <span>{{ factor|replace('_', ' ')|title }}</span>
+                                        <span>{{ score|round(1) }}%</span>
+                                    </div>
+                                    <div class="progress">
+                                        <div class="progress-bar bg-success" style="width: {{ score }}%"></div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <h5>Feedback & Suggestions</h5>
+                                <ul class="list-group">
+                                    {% for tip in analysis.feedback %}
+                                        <li class="list-group-item">
+                                            <i class="fas fa-lightbulb text-warning me-2"></i>
+                                            {{ tip }}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <i class="fas fa-chart-line me-2"></i>
+                            <strong>Practice regularly!</strong> Your confidence score improves with each practice session.
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-chart-line fa-4x text-muted mb-3"></i>
+                            <h4>No analysis history yet</h4>
+                            <p class="text-muted">Try the confidence analyzer to get your first score</p>
+                            <a href="{{ url_for('confidence_analyzer') }}" class="btn btn-primary">
+                                <i class="fas fa-smile me-2"></i>Start Analysis
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

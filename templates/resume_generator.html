@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="POST">
+    Name: <input type="text" name="name"><br>
+    Skills: <input type="text" name="skills"><br>
+    Experience: <textarea name="experience"></textarea><br>
+    <button type="submit">Generate ATS Resume</button>
+</form>
+
+{% if resume %}
+<h3>Generated Resume:</h3>
+<pre>{{ resume }}</pre>
+{% endif %}
+{% endblock %}

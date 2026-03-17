@@ -1,0 +1,751 @@
+{% extends "base.html" %}
+
+{% block title %}Recruiter Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        transition: all 0.3s;
+        border: none;
+        border-radius: 15px;
+        overflow: hidden;
+    }
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    }
+    .stat-icon {
+        font-size: 2.5rem;
+        opacity: 0.8;
+    }
+    .job-card {
+        transition: all 0.3s;
+        border-left: 4px solid transparent;
+    }
+    .job-card:hover {
+        border-left-color: #667eea;
+        background: #f8f9fa;
+    }
+    .job-card.active {
+        border-left-color: #28a745;
+    }
+    .job-card.closed {
+        border-left-color: #dc3545;
+        opacity: 0.8;
+    }
+    .application-badge {
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        background: #dc3545;
+        color: white;
+        border-radius: 50%;
+        width: 25px;
+        height: 25px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+    .quick-action-btn {
+        transition: all 0.3s;
+    }
+    .job-card {
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .job-card.active {
+        border-left: 4px solid #28a745;
+    }
+    .job-card.closed {
+        border-left: 4px solid #dc3545;
+        opacity: 0.8;
+        background: #f8f9fa;
+    }
+    .job-card.closed::after {
+        content: 'CLOSED';
+        position: absolute;
+        top: 10px;
+        right: -30px;
+        background: #dc3545;
+        color: white;
+        padding: 2px 30px;
+        transform: rotate(45deg);
+        font-size: 0.7rem;
+        font-weight: bold;
+        opacity: 0.8;
+    }
+    .status-badge {
+        transition: all 0.3s ease;
+    }
+    .toggle-status-btn {
+        transition: all 0.3s ease;
+    }
+    .toggle-status-btn:hover {
+        transform: translateX(5px);
+    }
+    .quick-action-btn:hover {
+        transform: translateY(-3px);
+    }
+    .status-badge {
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    .filter-btn {
+        border-radius: 20px;
+        padding: 5px 15px;
+        margin: 0 5px;
+        transition: all 0.3s;
+    }
+    .filter-btn.active {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+    .empty-state {
+        padding: 60px 20px;
+        text-align: center;
+        background: #f8f9fa;
+        border-radius: 15px;
+    }
+    .empty-state i {
+        font-size: 4rem;
+        color: #adb5bd;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <!-- Welcome Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-primary text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h2 class="mb-2">
+                                <i class="fas fa-tachometer-alt me-2"></i>Welcome back, {{ current_user.full_name }}!
+                            </h2>
+                            <p class="mb-0 opacity-75">
+                                <i class="fas fa-calendar-alt me-2"></i>{{ now.strftime('%B %d, %Y') if now else '' }}
+                                <span class="mx-3">|</span>
+                                <i class="fas fa-users me-2"></i>{{ total_applications }} Total Applications
+                            </p>
+                        </div>
+                        <div>
+                            <a href="{{ url_for('post_job') }}" class="btn btn-light btn-lg">
+                                <i class="fas fa-plus-circle me-2"></i>Post New Job
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-primary text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-2">Total Jobs</h6>
+                            <h2 class="mb-0">{{ total_jobs if total_jobs else jobs|length }}</h2>
+                            <small class="text-white-50">Posted by you</small>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-briefcase"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-success text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-2">Active Jobs</h6>
+                            <h2 class="mb-0">{{ active_jobs if active_jobs else jobs|selectattr('is_active', 'equalto', true)|list|length }}</h2>
+                            <small class="text-white-50">Currently hiring</small>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-info text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-2">Total Applications</h6>
+                            <h2 class="mb-0">{{ total_applications if total_applications else applications_count }}</h2>
+                            <small class="text-white-50">Across all jobs</small>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-file-signature"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-warning text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-white-50 mb-2">Shortlisted</h6>
+                            <h2 class="mb-0">{{ shortlisted if shortlisted else 0 }}</h2>
+                            <small class="text-white-50">Top candidates</small>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-star"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions Row -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">
+                        <i class="fas fa-bolt text-primary me-2"></i>Quick Actions
+                    </h5>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ url_for('post_job') }}" class="btn btn-primary quick-action-btn">
+                            <i class="fas fa-plus-circle me-2"></i>Post New Job
+                        </a>
+                        <a href="{{ url_for('blockchain_ledger') }}" class="btn btn-outline-primary quick-action-btn">
+                            <i class="fas fa-link me-2"></i>View Blockchain Ledger
+                        </a>
+                        <!-- New Resume Authenticity Check Button -->
+                        <button type="button" class="btn btn-outline-warning quick-action-btn" data-bs-toggle="modal" data-bs-target="#resumeCheckModal">
+                            <i class="fas fa-shield-alt me-2"></i>Check Resume Authenticity
+                        </button>
+                        <button class="btn btn-outline-success quick-action-btn" onclick="exportReport()">
+                            <i class="fas fa-download me-2"></i>Export Report
+                        </button>
+                        <button class="btn btn-outline-info quick-action-btn" onclick="refreshData()">
+                            <i class="fas fa-sync-alt me-2"></i>Refresh Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Resume Check Modal -->
+    <div class="modal fade" id="resumeCheckModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-shield-alt me-2"></i>Check Resume Authenticity
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="resumeSelect" class="form-label">Select Resume to Check:</label>
+                        <select class="form-select" id="resumeSelect">
+                            <option value="">Choose a resume...</option>
+                            {% if all_resumes %}
+                                {% for resume in all_resumes %}
+                                <option value="{{ resume.id }}"
+                                        data-candidate="{{ resume.full_name }}">
+                                    {{ resume.full_name }} — {{ resume.email }}
+                                    (Created: {{ resume.created_at.strftime('%Y-%m-%d') }})
+                                </option>
+                                {% endfor %}
+                            {% else %}
+                                <option disabled>No resumes in system yet — candidates need to register &amp; create a resume first</option>
+                            {% endif %}
+                        </select>
+                        {% if not all_resumes %}
+                        <div class="alert alert-warning mt-2 py-2 small">
+                            <i class="fas fa-info-circle me-1"></i>
+                            No resumes found. Ask candidates to register at <strong>/register</strong> and create their resume.
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div id="authenticityResult" style="display: none;">
+                        <hr>
+                        <div class="text-center mb-3">
+                            <div id="resultIcon" class="display-1"></div>
+                            <h3 id="resultTitle"></h3>
+                            <p id="resultMessage" class="lead"></p>
+                        </div>
+                        
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h6>Detailed Analysis:</h6>
+                                <div id="scoreDetails" class="mt-3"></div>
+                                
+                                <div class="mt-3">
+                                    <label class="form-label">Overall Authenticity Score:</label>
+                                    <div class="progress" style="height: 25px;">
+                                        <div id="scoreBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                    <p id="scoreValue" class="text-end mt-1 small"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="loadingSpinner" style="display: none;" class="text-center py-4">
+                        <div class="spinner-border text-warning" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Analyzing resume authenticity...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-warning" id="checkResumeBtn" onclick="checkResumeAuthenticity()">
+                        <i class="fas fa-shield-alt me-2"></i>Check Authenticity
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Listings Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-briefcase text-primary me-2"></i>Your Job Postings
+                    </h5>
+                    <div class="d-flex align-items-center">
+                        <div class="btn-group me-3" role="group">
+                            <button class="btn btn-sm filter-btn active" data-filter="all">All</button>
+                            <button class="btn btn-sm filter-btn" data-filter="active">Active</button>
+                            <button class="btn btn-sm filter-btn" data-filter="closed">Closed</button>
+                        </div>
+                        <div class="input-group input-group-sm" style="width: 250px;">
+                            <span class="input-group-text bg-white border-end-0">
+                                <i class="fas fa-search text-muted"></i>
+                            </span>
+                            <input type="text" class="form-control border-start-0" id="jobSearch" placeholder="Search jobs...">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-body">
+                    {% if jobs %}
+                        <div class="row" id="jobsContainer">
+                            {% for job in jobs %}
+                            <div class="col-md-6 col-lg-4 mb-4 job-item" 
+                                 data-status="{{ 'active' if job.is_active else 'closed' }}"
+                                 data-title="{{ job.title.lower() }}"
+                                 data-location="{{ job.location.lower() }}">
+                                <div class="card job-card h-100 {% if job.is_active %}active{% else %}closed{% endif %}">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <h5 class="card-title mb-0">{{ job.title }}</h5>
+                                            <span class="badge {% if job.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                                {{ 'Active' if job.is_active else 'Closed' }}
+                                            </span>
+                                        </div>
+                                        
+                                        <div class="mb-3">
+                                            <span class="badge bg-light text-dark me-2">
+                                                <i class="fas fa-map-marker-alt text-primary me-1"></i>{{ job.location }}
+                                            </span>
+                                            <span class="badge bg-light text-dark me-2">
+                                                <i class="fas fa-clock text-primary me-1"></i>{{ job.job_type }}
+                                            </span>
+                                            {% if job.salary_range %}
+                                            <span class="badge bg-light text-dark">
+                                                <i class="fas fa-money-bill-alt text-primary me-1"></i>{{ job.salary_range }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                        
+                                        <p class="card-text text-muted small mb-3">
+                                            {{ job.description[:100] }}{% if job.description|length > 100 %}...{% endif %}
+                                        </p>
+                                        <div class="dropdown">
+                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                            <i class="fas fa-ellipsis-v"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li>
+                                                <a class="dropdown-item" href="{{ url_for('job_details', job_id=job.id) }}">
+                                                    <i class="fas fa-eye me-2"></i>View Details
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item" href="{{ url_for('verify_document', doc_type='job', doc_id=job.id) }}">
+                                                    <i class="fas fa-link me-2"></i>Verify Blockchain
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item" href="#" onclick="exportJobReport({{ job.id }})">
+                                                    <i class="fas fa-download me-2"></i>Export Applications
+                                                </a>
+                                            </li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <a class="dropdown-item text-{% if job.is_active %}warning{% else %}success{% endif %} toggle-status-btn" 
+                                                   href="#" 
+                                                   onclick="toggleJobStatus({{ job.id }})"
+                                                   data-job-id="{{ job.id }}">
+                                                    <i class="fas fa-toggle-{% if job.is_active %}off{% else %}on{% endif %} me-2"></i>
+                                                    {% if job.is_active %}Close{% else %}Reopen{% endif %} Job
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <div class="position-relative">
+                                                <span class="text-primary">
+                                                    <i class="fas fa-users me-1"></i>{{ job.applications|length }} Applications
+                                                </span>
+                                                {% set new_applications = job.applications|selectattr('status', 'equalto', 'pending')|list|length %}
+                                                {% if new_applications > 0 %}
+                                                <span class="application-badge">{{ new_applications }}</span>
+                                                {% endif %}
+                                            </div>
+                                            <small class="text-muted">
+                                                Posted: {{ job.posted_date.strftime('%Y-%m-%d') }}
+                                            </small>
+                                        </div>
+                                        
+                                        <div class="progress mb-3" style="height: 5px;">
+                                            {% set reviewed = job.applications|selectattr('status', 'in', ['reviewed', 'shortlisted', 'hired'])|list|length %}
+                                            {% set percentage = (reviewed / job.applications|length * 100) if job.applications|length > 0 else 0 %}
+                                            <div class="progress-bar bg-success" style="width: {{ percentage }}%"></div>
+                                        </div>
+                                        
+                                        <div class="d-flex justify-content-between gap-2">
+                                            <a href="{{ url_for('view_applications', job_id=job.id) }}" class="btn btn-sm btn-outline-primary flex-grow-1">
+                                                <i class="fas fa-users me-1"></i>Applications
+                                                {% if job.applications|length > 0 %}
+                                                <span class="badge bg-primary ms-1">{{ job.applications|length }}</span>
+                                                {% endif %}
+                                            </a>
+                                            <a href="{{ url_for('sort_applications', job_id=job.id) }}" class="btn btn-sm btn-outline-success" title="Sort by AI Match">
+                                                <i class="fas fa-sort-amount-down"></i>
+                                            </a>
+                                            <div class="dropdown">
+                                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                                    <i class="fas fa-ellipsis-v"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    <li>
+                                                        <a class="dropdown-item" href="{{ url_for('job_details', job_id=job.id) }}">
+                                                            <i class="fas fa-eye me-2"></i>View Details
+                                                        </a>
+                                                    </li>
+                                                    <li>
+                                                        <a class="dropdown-item" href="#" onclick="exportJobReport({{ job.id }})">
+                                                            <i class="fas fa-download me-2"></i>Export Applications
+                                                        </a>
+                                                    </li>
+                                                    <li>
+                                                        <a class="dropdown-item" href="{{ url_for('verify_document', doc_type='job', doc_id=job.id) }}">
+                                                            <i class="fas fa-link me-2"></i>Verify Blockchain
+                                                        </a>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider"></li>
+                                                    <li>
+                                                        <a class="dropdown-item text-warning" href="#" onclick="toggleJobStatus({{ job.id }})">
+                                                            <i class="fas fa-toggle-{% if job.is_active %}off{% else %}on{% endif %} me-2"></i>
+                                                            {% if job.is_active %}Close{% else %}Reopen{% endif %} Job
+                                                        </a>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        <!-- Pagination -->
+                        {% if jobs|length > 9 %}
+                        <nav aria-label="Job listings pagination" class="mt-4">
+                            <ul class="pagination justify-content-center">
+                                <li class="page-item disabled">
+                                    <a class="page-link" href="#" tabindex="-1">Previous</a>
+                                </li>
+                                <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                                <li class="page-item"><a class="page-link" href="#">2</a></li>
+                                <li class="page-item"><a class="page-link" href="#">3</a></li>
+                                <li class="page-item">
+                                    <a class="page-link" href="#">Next</a>
+                                </li>
+                            </ul>
+                        </nav>
+                        {% endif %}
+                        
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-briefcase"></i>
+                            <h4>No Jobs Posted Yet</h4>
+                            <p class="text-muted mb-4">Start by posting your first job opening to attract candidates.</p>
+                            <a href="{{ url_for('post_job') }}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-plus-circle me-2"></i>Post Your First Job
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Applications Section -->
+    {% if recent_applications %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clock text-primary me-2"></i>Recent Applications
+                    </h5>
+                    <a href="#" class="btn btn-sm btn-link">View All</a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Candidate</th>
+                                    <th>Job Position</th>
+                                    <th>Applied Date</th>
+                                    <th>Match Score</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for app in recent_applications %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-circle bg-primary text-white me-2">
+                                                {{ app.candidate.full_name[0] }}
+                                            </div>
+                                            <div>
+                                                <strong>{{ app.candidate.full_name }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ app.candidate.email }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>{{ app.job.title }}</td>
+                                    <td>{{ app.applied_date.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="progress flex-grow-1 me-2" style="height: 8px;">
+                                                <div class="progress-bar bg-success" style="width: {{ app.match_score }}%"></div>
+                                            </div>
+                                            <span class="small">{{ app.match_score }}%</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge 
+                                            {% if app.status == 'pending' %}bg-warning text-dark
+                                            {% elif app.status == 'reviewed' %}bg-info text-white
+                                            {% elif app.status == 'shortlisted' %}bg-success text-white
+                                            {% elif app.status == 'rejected' %}bg-danger text-white
+                                            {% elif app.status == 'hired' %}bg-primary text-white
+                                            {% endif %}">
+                                            {{ app.status|capitalize }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('application_details', app_id=app.id) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.avatar-circle {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.1rem;
+}
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+</style>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Toggle job status
+function toggleJobStatus(jobId) {
+    const jobCard = document.querySelector(`[data-job-id="${jobId}"]`) || 
+                   event.currentTarget.closest('.job-item');
+    
+    const currentStatus = jobCard ? jobCard.dataset.status : 'unknown';
+    const action = currentStatus === 'active' ? 'close' : 'reopen';
+    
+    if (confirm(`Are you sure you want to ${action} this job?`)) {
+        // Show loading state on button
+        const btn = event.currentTarget;
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+        btn.disabled = true;
+        
+        fetch(`/toggle_job_status/${jobId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(err => {
+                    throw new Error(err.error || 'Server error');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                // Show success message
+                showNotification(data.message, 'success');
+                
+                // Update the UI without reloading
+                updateJobStatusInUI(jobId, data.is_active);
+            } else {
+                showNotification(data.error || 'Error updating job status', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('Error updating job status: ' + error.message, 'danger');
+        })
+        .finally(() => {
+            // Restore button
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        });
+    }
+}
+
+// Update job status in UI without page reload
+function updateJobStatusInUI(jobId, isActive) {
+    const jobCard = document.querySelector(`.job-card[data-job-id="${jobId}"]`) ||
+                   document.querySelector(`[data-job-id="${jobId}"]`);
+    
+    if (jobCard) {
+        // Update status badge
+        const statusBadge = jobCard.querySelector('.job-status-badge') || 
+                           jobCard.querySelector('.badge');
+        if (statusBadge) {
+            if (isActive) {
+                statusBadge.className = 'badge bg-success';
+                statusBadge.textContent = 'Active';
+            } else {
+                statusBadge.className = 'badge bg-secondary';
+                statusBadge.textContent = 'Closed';
+            }
+        }
+        
+        // Update dropdown menu text
+        const toggleBtn = jobCard.querySelector('.toggle-status-btn');
+        if (toggleBtn) {
+            toggleBtn.innerHTML = isActive ? 
+                '<i class="fas fa-toggle-off me-2"></i>Close Job' : 
+                '<i class="fas fa-toggle-on me-2"></i>Reopen Job';
+        }
+        
+        // Update card styling
+        if (isActive) {
+            jobCard.classList.remove('closed');
+            jobCard.classList.add('active');
+        } else {
+            jobCard.classList.remove('active');
+            jobCard.classList.add('closed');
+        }
+        
+        // Update data attribute if exists
+        const jobItem = jobCard.closest('.job-item');
+        if (jobItem) {
+            jobItem.dataset.status = isActive ? 'active' : 'closed';
+        }
+    }
+}
+
+// Show notification
+function showNotification(message, type = 'info') {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+    notification.style.zIndex = '9999';
+    notification.style.minWidth = '300px';
+    notification.innerHTML = `
+        <strong>${type === 'success' ? '✅ Success!' : type === 'danger' ? '❌ Error!' : 'ℹ️ Info'}</strong> 
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        notification.remove();
+    }, 3000);
+}
+
+// Update the existing refreshData function
+function refreshData() {
+    showNotification('Refreshing data...', 'info');
+    setTimeout(() => {
+        location.reload();
+    }, 1000);
+}
+
+// Make sure the dropdown menu items have proper classes
+document.addEventListener('DOMContentLoaded', function() {
+    // Add data attributes to job cards for easier selection
+    document.querySelectorAll('.job-card').forEach((card, index) => {
+        const jobId = card.querySelector('.toggle-status-btn')?.getAttribute('onclick')?.match(/\d+/)?.[0];
+        if (jobId) {
+            card.setAttribute('data-job-id', jobId);
+        }
+    });
+});
+</script>
+{% endblock %}

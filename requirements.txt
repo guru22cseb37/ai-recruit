@@ -1,0 +1,9 @@
+flask
+flask_sqlalchemy
+flask_login
+werkzeug
+opencv-python-headless
+Pillow
+scikit-learn
+numpy
+gunicorn

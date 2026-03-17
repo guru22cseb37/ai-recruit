@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Application Details{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card shadow animated">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-file-signature me-2"></i>Application Details</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h5>Candidate Information</h5>
+                            <p><strong>Name:</strong> {{ application.candidate.full_name }}</p>
+                            <p><strong>Email:</strong> {{ application.candidate.email }}</p>
+                            <p><strong>Applied:</strong> {{ application.applied_date.strftime('%Y-%m-%d') }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h5>Job Information</h5>
+                            <p><strong>Position:</strong> {{ application.job.title }}</p>
+                            <p><strong>Location:</strong> {{ application.job.location }}</p>
+                            <p><strong>Type:</strong> {{ application.job.job_type }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h5>Match Score</h5>
+                        <div class="progress" style="height: 30px;">
+                            <div class="progress-bar bg-success" style="width: {{ application.match_score }}%">
+                                {{ application.match_score }}% Match
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if application.cover_letter %}
+                    <div class="mb-4">
+                        <h5>Cover Letter</h5>
+                        <div class="p-3 bg-light rounded">
+                            {{ application.cover_letter }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="mb-4">
+                        <h5>Resume</h5>
+                        <a href="{{ url_for('view_resume', resume_id=application.resume_id) }}" class="btn btn-outline-primary">
+                            <i class="fas fa-file-alt me-2"></i>View Resume
+                        </a>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h5>Application Status</h5>
+                        <select class="form-select status-select" data-app-id="{{ application.id }}">
+                            <option value="pending" {% if application.status == 'pending' %}selected{% endif %}>Pending</option>
+                            <option value="reviewed" {% if application.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+                            <option value="shortlisted" {% if application.status == 'shortlisted' %}selected{% endif %}>Shortlisted</option>
+                            <option value="rejected" {% if application.status == 'rejected' %}selected{% endif %}>Rejected</option>
+                            <option value="hired" {% if application.status == 'hired' %}selected{% endif %}>Hired</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Blockchain Information -->
+                    <div class="mt-4 p-3 bg-light rounded">
+                        <small class="text-muted">
+                            <i class="fas fa-link me-1"></i>
+                            Blockchain Hash: {{ application.blockchain_hash[:20] }}...
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <a href="{{ url_for('view_applications', job_id=application.job.id) }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Applications
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <button class="btn btn-success w-100 mb-2 check-resume" data-resume-id="{{ application.resume.id if application.resume else '' }}">
+                        <i class="fas fa-shield-alt me-2"></i>Check Resume Authenticity
+                    </button>
+                    <a href="{{ url_for('verify_document', doc_type='application', doc_id=application.id) }}" class="btn btn-info w-100 mb-2 text-white">
+                        <i class="fas fa-link me-2"></i>Verify Blockchain
+                    </a>
+                    <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#contactModal">
+                        <i class="fas fa-envelope me-2"></i>Contact Candidate
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Contact Candidate Modal -->
+<div class="modal fade" id="contactModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-envelope me-2"></i>Contact Candidate</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-1"><strong>Candidate:</strong> {{ application.candidate.full_name }}</p>
+                <p class="mb-3"><strong>Position:</strong> {{ application.job.title }}</p>
+                <label class="form-label fw-bold">Email Address</label>
+                <div class="input-group mb-2">
+                    <input type="text" class="form-control" id="candidateEmail"
+                           value="{{ application.candidate.email }}" readonly>
+                    <button class="btn btn-outline-secondary" type="button"
+                            onclick="copyEmail()" title="Copy to clipboard">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                </div>
+                <div id="copySuccess" class="alert alert-success py-1 small mb-3" style="display:none;">
+                    <i class="fas fa-check me-1"></i> Email copied to clipboard!
+                </div>
+                <div class="d-grid">
+                    <a href="mailto:{{ application.candidate.email }}?subject=Regarding your application for {{ application.job.title }}"
+                       class="btn btn-primary">
+                        <i class="fas fa-paper-plane me-2"></i>Open in Mail App
+                    </a>
+                </div>
+                <p class="text-muted small text-center mt-2 mb-0">
+                    If the mail app does not open, copy the email above and contact manually.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update application status
+document.querySelector('.status-select').addEventListener('change', function() {
+    const appId = this.dataset.appId;
+    const newStatus = this.value;
+    
+    fetch(`/update_application_status/${appId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Status updated successfully!');
+        }
+    });
+});
+
+// Copy email to clipboard
+function copyEmail() {
+    const emailInput = document.getElementById('candidateEmail');
+    emailInput.select();
+    emailInput.setSelectionRange(0, 99999);
+    const successMsg = document.getElementById('copySuccess');
+    navigator.clipboard.writeText(emailInput.value).then(() => {
+        successMsg.style.display = 'block';
+        setTimeout(() => { successMsg.style.display = 'none'; }, 3000);
+    }).catch(() => {
+        document.execCommand('copy');
+        successMsg.style.display = 'block';
+        setTimeout(() => { successMsg.style.display = 'none'; }, 3000);
+    });
+}
+
+// Check resume authenticity
+const checkBtn = document.querySelector('.check-resume');
+if (checkBtn) {
+    checkBtn.addEventListener('click', function() {
+        const resumeId = this.dataset.resumeId;
+        if (!resumeId) { alert('No resume attached to this application.'); return; }
+        fetch(`/check_resume_authenticity/${resumeId}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => { alert(data.message); });
+    });
+}
+</script>
+{% endblock %}

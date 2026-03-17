@@ -1,0 +1,806 @@
+{% extends "base.html" %}
+
+{% block title %}Create Resume{% endblock %}
+
+{% block extra_css %}
+<style>
+    .action-buttons {
+        position: sticky;
+        bottom: 20px;
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 -5px 20px rgba(0,0,0,0.1);
+        z-index: 100;
+        margin-top: 30px;
+        border: 1px solid #dee2e6;
+    }
+    .action-btn {
+        transition: all 0.3s;
+        margin: 0 5px;
+    }
+    .action-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    .save-indicator {
+        display: none;
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #28a745;
+        color: white;
+        padding: 10px 20px;
+        border-radius: 5px;
+        z-index: 1000;
+        animation: slideIn 0.3s;
+    }
+    @keyframes slideIn {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    .progress-section {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+    }
+    .completeness-bar {
+        height: 10px;
+        border-radius: 5px;
+        transition: width 0.3s;
+    }
+    .field-required {
+        color: #dc3545;
+        font-size: 0.8rem;
+        margin-left: 5px;
+    }
+    .auto-save-badge {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #6c757d;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-size: 0.8rem;
+        z-index: 1000;
+        opacity: 0.8;
+    }
+    .form-section {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Save Indicator -->
+    <div class="save-indicator" id="saveIndicator">
+        <i class="fas fa-check-circle me-2"></i>
+        <span id="saveMessage">Changes saved!</span>
+    </div>
+
+    <!-- Auto-save Badge -->
+    <div class="auto-save-badge" id="autoSaveBadge">
+        <i class="fas fa-clock me-1"></i>
+        <span id="autoSaveStatus">Auto-save enabled</span>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <!-- Progress Card -->
+            <div class="progress-section mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0"><i class="fas fa-chart-line me-2 text-primary"></i>Resume Completeness</h6>
+                    <span class="badge bg-primary" id="completenessScore">0%</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                    <div class="progress-bar bg-success completeness-bar" id="completenessBar" style="width: 0%"></div>
+                </div>
+                <small class="text-muted mt-2 d-block" id="completenessMessage">Fill in all required fields</small>
+            </div>
+
+            <div class="card shadow animated">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-file-alt me-2"></i>Create ATS-Optimized Resume</h4>
+                    <div>
+                        <button type="button" class="btn btn-light btn-sm me-2" onclick="window.print()">
+                            <i class="fas fa-print me-1"></i>Print
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm" id="fullscreenBtn">
+                            <i class="fas fa-expand me-1"></i>Fullscreen
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('create_resume') }}" id="resumeForm">
+                        <!-- Personal Information -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-user text-primary me-2"></i>Personal Information
+                                <span class="field-required">*Required</span>
+                            </h5>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="full_name" class="form-label">
+                                        Full Name <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control required-field" id="full_name" name="full_name" required 
+                                           placeholder="John Doe" oninput="updateCompleteness()">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="email" class="form-label">
+                                        Email <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="email" class="form-control required-field" id="email" name="email" required 
+                                           placeholder="john@example.com" oninput="updateCompleteness()">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="phone" class="form-label">
+                                        Phone <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="tel" class="form-control required-field" id="phone" name="phone" required 
+                                           placeholder="+1 234 567 8900" oninput="updateCompleteness()">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Professional Summary -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-pen text-primary me-2"></i>Professional Summary
+                                <span class="field-required">*Required</span>
+                            </h5>
+                            <div class="row">
+                                <div class="col-12">
+                                    <textarea class="form-control required-field" id="summary" name="summary" rows="3" required 
+                                              oninput="updateCompleteness()" placeholder="Experienced software developer with 5+ years in web development..."></textarea>
+                                    <div class="form-text">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Write a brief summary of your professional background and career goals
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Skills -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-code text-primary me-2"></i>Skills
+                                <span class="field-required">*Required</span>
+                            </h5>
+                            <div class="row">
+                                <div class="col-12">
+                                    <input type="text" class="form-control required-field" id="skills" name="skills" 
+                                           placeholder="Python, JavaScript, Project Management" required 
+                                           oninput="updateCompleteness()">
+                                    <div class="form-text">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Separate skills with commas. Add at least 5 skills for better ATS score.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Work Experience -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-briefcase text-primary me-2"></i>Work Experience
+                                <span class="field-required">*Required</span>
+                            </h5>
+                            <div id="experience-container">
+                                <div class="experience-entry mb-3 border p-3 rounded">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-2">
+                                            <label class="form-label small">Job Title</label>
+                                            <input type="text" class="form-control exp-field" name="exp_title_0" 
+                                                   placeholder="e.g., Senior Developer" oninput="updateCompleteness()">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <label class="form-label small">Company</label>
+                                            <input type="text" class="form-control exp-field" name="exp_company_0" 
+                                                   placeholder="e.g., Tech Corp" oninput="updateCompleteness()">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <label class="form-label small">Duration</label>
+                                            <input type="text" class="form-control exp-field" name="exp_duration_0" 
+                                                   placeholder="e.g., 2020-2023" oninput="updateCompleteness()">
+                                        </div>
+                                        <div class="col-12 mb-2">
+                                            <label class="form-label small">Description</label>
+                                            <textarea class="form-control exp-field" name="exp_description_0" rows="2" 
+                                                      placeholder="Describe your responsibilities and achievements" oninput="updateCompleteness()"></textarea>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-entry" onclick="removeExperience(this)" style="display: none;">
+                                        <i class="fas fa-trash me-1"></i>Remove
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addExperience()">
+                                <i class="fas fa-plus me-2"></i>Add Another Experience
+                            </button>
+                        </div>
+                        
+                        <!-- Education -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-graduation-cap text-primary me-2"></i>Education
+                                <span class="field-required">*Required</span>
+                            </h5>
+                            <div id="education-container">
+                                <div class="education-entry mb-3 border p-3 rounded">
+                                    <div class="row">
+                                        <div class="col-md-4 mb-2">
+                                            <label class="form-label small">Degree</label>
+                                            <input type="text" class="form-control edu-field" name="edu_degree_0" 
+                                                   placeholder="e.g., B.Sc Computer Science" oninput="updateCompleteness()">
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label class="form-label small">Institution</label>
+                                            <input type="text" class="form-control edu-field" name="edu_institution_0" 
+                                                   placeholder="e.g., University Name" oninput="updateCompleteness()">
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label class="form-label small">Year</label>
+                                            <input type="text" class="form-control edu-field" name="edu_year_0" 
+                                                   placeholder="e.g., 2020" oninput="updateCompleteness()">
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-entry" onclick="removeEducation(this)" style="display: none;">
+                                        <i class="fas fa-trash me-1"></i>Remove
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addEducation()">
+                                <i class="fas fa-plus me-2"></i>Add Another Education
+                            </button>
+                        </div>
+                        
+                        <!-- Certifications -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-certificate text-primary me-2"></i>Certifications
+                            </h5>
+                            <div class="row">
+                                <div class="col-12">
+                                    <input type="text" class="form-control" id="certifications" name="certifications" 
+                                           placeholder="e.g., AWS Certified, PMP" oninput="updateCompleteness()">
+                                    <div class="form-text">Separate certifications with commas</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Languages -->
+                        <div class="form-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-language text-primary me-2"></i>Languages
+                            </h5>
+                            <div class="row">
+                                <div class="col-12">
+                                    <input type="text" class="form-control" id="languages" name="languages" 
+                                           placeholder="e.g., English, Spanish, French" oninput="updateCompleteness()">
+                                    <div class="form-text">Separate languages with commas</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <input type="hidden" id="exp_count" name="exp_count" value="1">
+                        <input type="hidden" id="edu_count" name="edu_count" value="1">
+                        
+                        <!-- AI Assistance Alert -->
+                        <div class="alert alert-info">
+                            <i class="fas fa-robot me-2"></i>
+                            <strong>AI Assistance:</strong> Your resume will be analyzed by our AI to optimize for ATS and provide improvement suggestions.
+                        </div>
+                        
+                        <!-- Action Buttons (Sticky) -->
+                        <div class="action-buttons">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <button type="submit" class="btn btn-primary action-btn" id="submitBtn">
+                                        <i class="fas fa-check-circle me-2"></i>Generate & Save Resume
+                                    </button>
+                                    <button type="button" class="btn btn-success action-btn" id="saveDraftBtn" onclick="saveDraft()">
+                                        <i class="fas fa-save me-2"></i>Save Draft
+                                    </button>
+                                    <button type="button" class="btn btn-info action-btn" id="downloadPdfBtn" onclick="downloadAsPDF()">
+                                        <i class="fas fa-download me-2"></i>Download PDF
+                                    </button>
+                                    <button type="button" class="btn btn-warning action-btn" id="previewBtn" onclick="previewResume()">
+                                        <i class="fas fa-eye me-2"></i>Preview
+                                    </button>
+                                </div>
+                                <a href="{{ url_for('candidate_dashboard') }}" class="btn btn-secondary action-btn">
+                                    <i class="fas fa-times me-2"></i>Cancel
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>Resume Preview</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewContent">
+                <!-- Preview will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" onclick="downloadAsPDF()">
+                    <i class="fas fa-download me-2"></i>Download PDF
+                </button>
+                <button type="button" class="btn btn-primary" onclick="window.print()">
+                    <i class="fas fa-print me-2"></i>Print
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let expCount = 1;
+let eduCount = 1;
+let autoSaveTimer;
+let lastSaved = '';
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadDraft();
+    updateCompleteness();
+    setupAutoSave();
+    setupFullscreen();
+});
+
+// Setup auto-save
+function setupAutoSave() {
+    const form = document.getElementById('resumeForm');
+    const inputs = form.querySelectorAll('input, textarea');
+    
+    inputs.forEach(input => {
+        input.addEventListener('input', function() {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+                saveDraft(true);
+            }, 2000); // Auto-save after 2 seconds of inactivity
+        });
+    });
+}
+
+// Save draft to localStorage
+function saveDraft(auto = false) {
+    const formData = {};
+    const form = document.getElementById('resumeForm');
+    const inputs = form.querySelectorAll('input, textarea, select');
+    
+    inputs.forEach(input => {
+        if (input.name && input.type !== 'file') {
+            formData[input.name] = input.value;
+        }
+    });
+    
+    // Save experience and education counts
+    formData['exp_count'] = document.getElementById('exp_count').value;
+    formData['edu_count'] = document.getElementById('edu_count').value;
+    
+    localStorage.setItem('resumeDraft', JSON.stringify(formData));
+    lastSaved = new Date().toLocaleTimeString();
+    
+    // Show indicator
+    const indicator = document.getElementById('saveIndicator');
+    document.getElementById('saveMessage').innerText = auto ? 'Auto-saved at ' + lastSaved : 'Draft saved!';
+    indicator.style.display = 'block';
+    
+    setTimeout(() => {
+        indicator.style.display = 'none';
+    }, 3000);
+    
+    // Update auto-save badge
+    document.getElementById('autoSaveStatus').innerHTML = `<i class="fas fa-check-circle me-1"></i>Last saved: ${lastSaved}`;
+}
+
+// Load draft from localStorage
+function loadDraft() {
+    const saved = localStorage.getItem('resumeDraft');
+    if (!saved) return;
+    
+    if (confirm('Resume draft found. Would you like to load it?')) {
+        const formData = JSON.parse(saved);
+        const form = document.getElementById('resumeForm');
+        
+        // Load regular fields
+        Object.keys(formData).forEach(key => {
+            const input = form.querySelector(`[name="${key}"]`);
+            if (input && input.type !== 'file') {
+                input.value = formData[key];
+            }
+        });
+        
+        // Load experience count and recreate entries
+        if (formData['exp_count']) {
+            expCount = parseInt(formData['exp_count']);
+            document.getElementById('exp_count').value = expCount;
+            
+            // Recreate experience entries if needed
+            for (let i = 1; i < expCount; i++) {
+                addExperience(false);
+            }
+        }
+        
+        // Load education count and recreate entries
+        if (formData['edu_count']) {
+            eduCount = parseInt(formData['edu_count']);
+            document.getElementById('edu_count').value = eduCount;
+            
+            // Recreate education entries if needed
+            for (let i = 1; i < eduCount; i++) {
+                addEducation(false);
+            }
+        }
+        
+        updateCompleteness();
+        showNotification('Draft loaded successfully!', 'success');
+    }
+}
+
+// Show notification
+function showNotification(message, type = 'info') {
+    const indicator = document.getElementById('saveIndicator');
+    indicator.className = `save-indicator bg-${type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info'}`;
+    document.getElementById('saveMessage').innerText = message;
+    indicator.style.display = 'block';
+    
+    setTimeout(() => {
+        indicator.style.display = 'none';
+    }, 3000);
+}
+
+// Update completeness score
+function updateCompleteness() {
+    const requiredFields = document.querySelectorAll('.required-field');
+    let filled = 0;
+    
+    requiredFields.forEach(field => {
+        if (field.value.trim()) filled++;
+    });
+    
+    // Check experience fields (at least one complete entry)
+    const expFields = document.querySelectorAll('.exp-field');
+    let expComplete = false;
+    if (expFields.length >= 4) {
+        const firstExpComplete = 
+            expFields[0]?.value.trim() && 
+            expFields[1]?.value.trim() && 
+            expFields[2]?.value.trim() && 
+            expFields[3]?.value.trim();
+        if (firstExpComplete) filled += 4; // Count as 4 fields
+    }
+    
+    // Check education fields (at least one complete entry)
+    const eduFields = document.querySelectorAll('.edu-field');
+    if (eduFields.length >= 3) {
+        const firstEduComplete = 
+            eduFields[0]?.value.trim() && 
+            eduFields[1]?.value.trim() && 
+            eduFields[2]?.value.trim();
+        if (firstEduComplete) filled += 3; // Count as 3 fields
+    }
+    
+    const totalRequired = requiredFields.length + 7; // +7 for first exp and edu fields
+    const percentage = Math.min(100, Math.round((filled / totalRequired) * 100));
+    
+    document.getElementById('completenessScore').innerText = percentage + '%';
+    document.getElementById('completenessBar').style.width = percentage + '%';
+    
+    let message = '';
+    if (percentage === 100) message = '✅ Great! Your resume is complete!';
+    else if (percentage >= 75) message = '⚠️ Almost done! Just a few more details.';
+    else if (percentage >= 50) message = '📝 Keep going! You\'re halfway there.';
+    else message = '🎯 Start filling in your details to get started.';
+    
+    document.getElementById('completenessMessage').innerText = message;
+}
+
+// Download as PDF
+function downloadAsPDF() {
+    // Get form data
+    const form = document.getElementById('resumeForm');
+    const formData = new FormData(form);
+    
+    // Create a simple HTML structure for PDF
+    let html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Resume - ${formData.get('full_name')}</title>
+            <style>
+                body { font-family: Arial, sans-serif; padding: 40px; }
+                h1 { color: #007bff; }
+                .section { margin-bottom: 25px; }
+                .section-title { color: #007bff; border-bottom: 2px solid #007bff; padding-bottom: 5px; }
+                .contact { color: #666; font-size: 14px; }
+            </style>
+        </head>
+        <body>
+            <h1>${formData.get('full_name') || 'Your Name'}</h1>
+            <p class="contact">${formData.get('email') || 'email@example.com'} | ${formData.get('phone') || 'phone'}</p>
+            
+            <div class="section">
+                <h3 class="section-title">Professional Summary</h3>
+                <p>${formData.get('summary') || 'Not provided'}</p>
+            </div>
+            
+            <div class="section">
+                <h3 class="section-title">Skills</h3>
+                <p>${formData.get('skills') || 'Not provided'}</p>
+            </div>
+    `;
+    
+    // Add experience
+    if (expCount > 0) {
+        html += `<div class="section"><h3 class="section-title">Work Experience</h3>`;
+        for (let i = 0; i < expCount; i++) {
+            const title = formData.get(`exp_title_${i}`);
+            const company = formData.get(`exp_company_${i}`);
+            const duration = formData.get(`exp_duration_${i}`);
+            const desc = formData.get(`exp_description_${i}`);
+            
+            if (title || company || duration || desc) {
+                html += `
+                    <div style="margin-bottom: 15px;">
+                        <h4>${title || 'Position'} at ${company || 'Company'}</h4>
+                        <p><em>${duration || 'Duration'}</em></p>
+                        <p>${desc || 'Description'}</p>
+                    </div>
+                `;
+            }
+        }
+        html += `</div>`;
+    }
+    
+    // Add education
+    if (eduCount > 0) {
+        html += `<div class="section"><h3 class="section-title">Education</h3>`;
+        for (let i = 0; i < eduCount; i++) {
+            const degree = formData.get(`edu_degree_${i}`);
+            const institution = formData.get(`edu_institution_${i}`);
+            const year = formData.get(`edu_year_${i}`);
+            
+            if (degree || institution || year) {
+                html += `
+                    <div style="margin-bottom: 10px;">
+                        <h4>${degree || 'Degree'}</h4>
+                        <p>${institution || 'Institution'}, ${year || 'Year'}</p>
+                    </div>
+                `;
+            }
+        }
+        html += `</div>`;
+    }
+    
+    // Add certifications and languages
+    html += `
+        <div class="section">
+            <h3 class="section-title">Certifications</h3>
+            <p>${formData.get('certifications') || 'None listed'}</p>
+        </div>
+        
+        <div class="section">
+            <h3 class="section-title">Languages</h3>
+            <p>${formData.get('languages') || 'None listed'}</p>
+        </div>
+        
+        <p style="text-align: center; color: #999; font-size: 12px; margin-top: 40px;">
+            Generated on ${new Date().toLocaleDateString()}
+        </p>
+        </body>
+        </html>
+    `;
+    
+    // Open PDF in new window for printing/saving
+    const pdfWindow = window.open('', '_blank');
+    pdfWindow.document.write(html);
+    pdfWindow.document.close();
+    pdfWindow.focus();
+    pdfWindow.print(); // This will open print dialog, user can save as PDF
+}
+
+// Preview resume
+function previewResume() {
+    const form = document.getElementById('resumeForm');
+    const formData = new FormData(form);
+    
+    let preview = `
+        <div class="resume-preview">
+            <h2 class="text-primary">${formData.get('full_name') || 'Your Name'}</h2>
+            <p class="text-muted">${formData.get('email') || 'email@example.com'} | ${formData.get('phone') || 'phone'}</p>
+            
+            <hr>
+            
+            <h5>Professional Summary</h5>
+            <p>${formData.get('summary') || 'Not provided'}</p>
+            
+            <h5>Skills</h5>
+            <p>${formData.get('skills') || 'Not provided'}</p>
+    `;
+    
+    // Add experience
+    if (expCount > 0) {
+        preview += `<h5>Work Experience</h5>`;
+        for (let i = 0; i < expCount; i++) {
+            const title = formData.get(`exp_title_${i}`);
+            const company = formData.get(`exp_company_${i}`);
+            const duration = formData.get(`exp_duration_${i}`);
+            const desc = formData.get(`exp_description_${i}`);
+            
+            if (title || company || duration || desc) {
+                preview += `
+                    <div class="mb-3">
+                        <h6>${title || 'Position'} at ${company || 'Company'}</h6>
+                        <p class="text-muted">${duration || 'Duration'}</p>
+                        <p>${desc || 'Description'}</p>
+                    </div>
+                `;
+            }
+        }
+    }
+    
+    preview += `</div>`;
+    
+    document.getElementById('previewContent').innerHTML = preview;
+    new bootstrap.Modal(document.getElementById('previewModal')).show();
+}
+
+// Setup fullscreen mode
+function setupFullscreen() {
+    document.getElementById('fullscreenBtn').addEventListener('click', function() {
+        const elem = document.querySelector('.card');
+        if (elem.requestFullscreen) {
+            elem.requestFullscreen();
+        }
+    });
+}
+
+// Add experience entry
+function addExperience(updateCount = true) {
+    if (updateCount) {
+        expCount++;
+        document.getElementById('exp_count').value = expCount;
+    }
+    
+    let html = `
+        <div class="experience-entry mb-3 border p-3 rounded">
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label small">Job Title</label>
+                    <input type="text" class="form-control exp-field" name="exp_title_${expCount}" 
+                           placeholder="e.g., Senior Developer" oninput="updateCompleteness()">
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label small">Company</label>
+                    <input type="text" class="form-control exp-field" name="exp_company_${expCount}" 
+                           placeholder="e.g., Tech Corp" oninput="updateCompleteness()">
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label small">Duration</label>
+                    <input type="text" class="form-control exp-field" name="exp_duration_${expCount}" 
+                           placeholder="e.g., 2020-2023" oninput="updateCompleteness()">
+                </div>
+                <div class="col-12 mb-2">
+                    <label class="form-label small">Description</label>
+                    <textarea class="form-control exp-field" name="exp_description_${expCount}" rows="2" 
+                              placeholder="Describe your responsibilities and achievements" oninput="updateCompleteness()"></textarea>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeExperience(this)">
+                <i class="fas fa-trash me-1"></i>Remove
+            </button>
+        </div>
+    `;
+    
+    document.getElementById('experience-container').insertAdjacentHTML('beforeend', html);
+    updateCompleteness();
+}
+
+// Remove experience entry
+function removeExperience(btn) {
+    if (document.querySelectorAll('.experience-entry').length > 1) {
+        btn.closest('.experience-entry').remove();
+        expCount--;
+        document.getElementById('exp_count').value = expCount;
+        updateCompleteness();
+    }
+}
+
+// Add education entry
+function addEducation(updateCount = true) {
+    if (updateCount) {
+        eduCount++;
+        document.getElementById('edu_count').value = eduCount;
+    }
+    
+    let html = `
+        <div class="education-entry mb-3 border p-3 rounded">
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <label class="form-label small">Degree</label>
+                    <input type="text" class="form-control edu-field" name="edu_degree_${eduCount}" 
+                           placeholder="e.g., B.Sc Computer Science" oninput="updateCompleteness()">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label small">Institution</label>
+                    <input type="text" class="form-control edu-field" name="edu_institution_${eduCount}" 
+                           placeholder="e.g., University Name" oninput="updateCompleteness()">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label small">Year</label>
+                    <input type="text" class="form-control edu-field" name="edu_year_${eduCount}" 
+                           placeholder="e.g., 2020" oninput="updateCompleteness()">
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeEducation(this)">
+                <i class="fas fa-trash me-1"></i>Remove
+            </button>
+        </div>
+    `;
+    
+    document.getElementById('education-container').insertAdjacentHTML('beforeend', html);
+    updateCompleteness();
+}
+
+// Remove education entry
+function removeEducation(btn) {
+    if (document.querySelectorAll('.education-entry').length > 1) {
+        btn.closest('.education-entry').remove();
+        eduCount--;
+        document.getElementById('edu_count').value = eduCount;
+        updateCompleteness();
+    }
+}
+
+// Clear draft
+function clearDraft() {
+    if (confirm('Clear saved draft?')) {
+        localStorage.removeItem('resumeDraft');
+        showNotification('Draft cleared!', 'warning');
+        document.getElementById('resumeForm').reset();
+        updateCompleteness();
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    // Ctrl+S to save
+    if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        saveDraft();
+    }
+    // Ctrl+P to print/preview PDF
+    if (e.ctrlKey && e.key === 'p') {
+        e.preventDefault();
+        downloadAsPDF();
+    }
+});
+</script>
+{% endblock %}

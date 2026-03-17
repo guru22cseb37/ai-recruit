@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{ resume.full_name }} - Resume</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 20px;
+        }
+        .header h1 {
+            color: #007bff;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+        .contact-info {
+            color: #666;
+            font-size: 14px;
+        }
+        .contact-info p {
+            margin: 5px 0;
+        }
+        .section {
+            margin-bottom: 25px;
+        }
+        .section-title {
+            color: #007bff;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .summary {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+        .skills-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .skill-item {
+            background-color: #e9ecef;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            border: 1px solid #dee2e6;
+        }
+        .experience-item, .education-item {
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 3px solid #007bff;
+        }
+        .experience-title, .education-degree {
+            font-weight: bold;
+            font-size: 16px;
+            color: #333;
+        }
+        .experience-company, .education-institution {
+            color: #666;
+            font-style: italic;
+            margin: 3px 0;
+        }
+        .experience-duration, .education-year {
+            color: #999;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .experience-description {
+            font-size: 14px;
+            color: #555;
+        }
+        .certifications-list, .languages-list {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .certifications-list li, .languages-list li {
+            margin-bottom: 8px;
+            padding: 5px 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+        .footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #999;
+            font-size: 11px;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+        .ats-score {
+            text-align: right;
+            font-size: 12px;
+            color: #28a745;
+            margin-bottom: 10px;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid #eee;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ resume.full_name }}</h1>
+        <div class="contact-info">
+            <p>
+                <i class="fas fa-envelope"></i> {{ resume.email }}<br>
+                <i class="fas fa-phone"></i> {{ resume.phone }}<br>
+            </p>
+        </div>
+        {% if resume.ats_score %}
+        <div class="ats-score">
+            ATS Optimization Score: {{ resume.ats_score|round(1) }}%
+        </div>
+        {% endif %}
+    </div>
+
+    {% if resume.summary %}
+    <div class="section">
+        <div class="section-title">Professional Summary</div>
+        <div class="summary">
+            {{ resume.summary }}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if skills %}
+    <div class="section">
+        <div class="section-title">Skills</div>
+        <div class="skills-list">
+            {% for skill in skills %}
+            <span class="skill-item">{{ skill }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if experience %}
+    <div class="section">
+        <div class="section-title">Work Experience</div>
+        {% for exp in experience %}
+        <div class="experience-item">
+            <div class="experience-title">{{ exp.title }}</div>
+            <div class="experience-company">{{ exp.company }}</div>
+            <div class="experience-duration">{{ exp.duration }}</div>
+            <div class="experience-description">{{ exp.description }}</div>
+        </div>
+        {% if not loop.last %}<hr>{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if education %}
+    <div class="section">
+        <div class="section-title">Education</div>
+        {% for edu in education %}
+        <div class="education-item">
+            <div class="education-degree">{{ edu.degree }}</div>
+            <div class="education-institution">{{ edu.institution }}</div>
+            <div class="education-year">{{ edu.year }}</div>
+        </div>
+        {% if not loop.last %}<hr>{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if certifications %}
+    <div class="section">
+        <div class="section-title">Certifications</div>
+        <ul class="certifications-list">
+            {% for cert in certifications %}
+            <li>{{ cert }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if languages %}
+    <div class="section">
+        <div class="section-title">Languages</div>
+        <ul class="languages-list">
+            {% for lang in languages %}
+            <li>{{ lang }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        <p>Generated on {{ resume.updated_at.strftime('%B %d, %Y') if resume.updated_at else resume.created_at.strftime('%B %d, %Y') }}</p>
+        <p>Blockchain Verified Resume - AI-Recruit Platform</p>
+    </div>
+</body>
+</html>

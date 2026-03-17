@@ -1,0 +1,467 @@
+{% extends "base.html" %}
+
+{% block title %}Job Details{% endblock %}
+
+{% block extra_css %}
+<style>
+    .resume-upload-area {
+        border: 2px dashed #007bff;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        background: #f8f9fa;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-bottom: 15px;
+    }
+    .resume-upload-area:hover {
+        background: #e9ecef;
+        border-color: #0056b3;
+    }
+    .resume-upload-area.dragover {
+        background: #cce5ff;
+        border-color: #004085;
+    }
+    .file-info {
+        display: none;
+        margin-top: 10px;
+        padding: 10px;
+        background: #d4edda;
+        border-radius: 5px;
+        color: #155724;
+    }
+    .existing-resume {
+        background: #e7f3ff;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        border-left: 4px solid #007bff;
+    }
+    .apply-btn {
+        transition: all 0.3s;
+    }
+    .apply-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,123,255,0.3);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card shadow animated">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-briefcase me-2"></i>{{ job.title }}</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <p><strong><i class="fas fa-map-marker-alt me-2"></i>Location:</strong> {{ job.location }}</p>
+                            <p><strong><i class="fas fa-clock me-2"></i>Job Type:</strong> {{ job.job_type }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong><i class="fas fa-money-bill-alt me-2"></i>Salary Range:</strong> {{ job.salary_range }}</p>
+                            <p><strong><i class="fas fa-calendar me-2"></i>Posted:</strong> {{ job.posted_date.strftime('%Y-%m-%d') }}</p>
+                        </div>
+                    </div>
+                    
+                    <h5 class="border-bottom pb-2">Job Description</h5>
+                    <p class="mb-4">{{ job.description }}</p>
+                    
+                    <h5 class="border-bottom pb-2">Requirements</h5>
+                    <p class="mb-4">{{ job.requirements }}</p>
+                    
+                    {% if job.deadline %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Application Deadline: {{ job.deadline.strftime('%Y-%m-%d') }}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Blockchain Verification -->
+                    <div class="mt-4 p-3 bg-light rounded">
+                        <small class="text-muted">
+                            <i class="fas fa-link me-1"></i>
+                            Blockchain Hash: {{ job.blockchain_hash[:20] }}...
+                            <a href="{{ url_for('verify_document', doc_type='job', doc_id=job.id) }}" class="ms-2 text-primary">
+                                <i class="fas fa-shield-alt"></i> Verify
+                            </a>
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="card-footer bg-white">
+                    {% if current_user.is_authenticated and current_user.role == 'candidate' %}
+                        {% if not applied %}
+                            <form method="POST" action="{{ url_for('apply_job', job_id=job.id) }}" enctype="multipart/form-data" id="applyForm">
+                                <!-- Existing Resume Selection -->
+                                {% if current_user.resumes and current_user.resumes|selectattr('is_active', 'equalto', true)|list %}
+                                <div class="existing-resume">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="resume_option" id="useExistingResume" value="existing" checked>
+                                        <label class="form-check-label fw-bold" for="useExistingResume">
+                                            Use my existing resume
+                                        </label>
+                                    </div>
+                                    <div class="ms-4 mt-2">
+                                        {% set active_resume = current_user.resumes|selectattr('is_active', 'equalto', true)|first %}
+                                        <p class="mb-1">
+                                            <i class="fas fa-file-alt text-primary me-1"></i>
+                                            {{ active_resume.full_name }}'s Resume
+                                            {% if active_resume.ats_score %}
+                                            <span class="badge bg-info ms-2">ATS Score: {{ active_resume.ats_score|round(1) }}%</span>
+                                            {% endif %}
+                                        </p>
+                                        {% if active_resume.pdf_path %}
+                                        <a href="{{ url_for('download_resume_pdf', resume_id=active_resume.id) }}" target="_blank" class="btn btn-sm btn-outline-primary mt-1">
+                                            <i class="fas fa-download me-1"></i>Download PDF
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="resume_option" id="uploadNewResume" value="new">
+                                        <label class="form-check-label fw-bold" for="uploadNewResume">
+                                            Upload a new resume
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Resume Upload Area -->
+                                <div id="newResumeSection" style="{% if current_user.resumes %}display: none;{% endif %}">
+                                    <div class="resume-upload-area" id="uploadArea">
+                                        <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
+                                        <h6>Drag & Drop your PDF resume here</h6>
+                                        <p class="text-muted mb-2">or click to browse</p>
+                                        <input type="file" id="resumeFile" name="resume_file" accept=".pdf" style="display: none;">
+                                        <button type="button" class="btn btn-sm btn-primary" id="browseBtn">
+                                            <i class="fas fa-folder-open me-2"></i>Browse Files
+                                        </button>
+                                        <p class="text-muted small mt-2">Max file size: 16MB (PDF only)</p>
+                                    </div>
+                                    
+                                    <div class="file-info" id="fileInfo">
+                                        <i class="fas fa-check-circle me-2"></i>
+                                        <span id="fileName"></span> selected
+                                        <button type="button" class="btn btn-sm btn-link text-danger" id="removeFileBtn">
+                                            <i class="fas fa-times"></i> Remove
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <!-- Cover Letter -->
+                                <div class="mb-3 mt-3">
+                                    <label for="cover_letter" class="form-label fw-bold">
+                                        <i class="fas fa-envelope me-2"></i>Cover Letter (Optional)
+                                    </label>
+                                    <textarea class="form-control" id="cover_letter" name="cover_letter" rows="4" placeholder="Tell us why you're interested in this position..."></textarea>
+                                </div>
+                                
+                                <!-- AI Match Score Preview -->
+                                <div class="alert alert-info mb-3" id="matchScorePreview" style="display: none;">
+                                    <i class="fas fa-robot me-2"></i>
+                                    <strong>AI Match Score:</strong> <span id="matchScore"></span>
+                                </div>
+                                
+                                <!-- Submit Button -->
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <button type="submit" class="btn btn-success btn-lg apply-btn" id="submitBtn">
+                                        <i class="fas fa-paper-plane me-2"></i>Submit Application
+                                    </button>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="termsCheck" required>
+                                        <label class="form-check-label small" for="termsCheck">
+                                            I confirm that the information provided is accurate
+                                        </label>
+                                    </div>
+                                </div>
+                            </form>
+                        {% else %}
+                            <div class="alert alert-success mb-0">
+                                <i class="fas fa-check-circle me-2"></i>
+                                <strong>You have already applied for this position!</strong>
+                                <br>
+                                <small>Application Date: {{ applied_date if applied_date else 'N/A' }}</small>
+                            </div>
+                            <div class="mt-3">
+                                <a href="{{ url_for('candidate_dashboard') }}" class="btn btn-primary">
+                                    <i class="fas fa-tachometer-alt me-2"></i>Go to Dashboard
+                                </a>
+                            </div>
+                        {% endif %}
+                    {% elif not current_user.is_authenticated %}
+                        <div class="alert alert-warning mb-0">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Please <a href="{{ url_for('login') }}" class="alert-link">login</a> or 
+                            <a href="{{ url_for('register') }}" class="alert-link">register</a> to apply for this job.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-danger mb-0">
+                            <i class="fas fa-lock me-2"></i>
+                            Only candidates can apply for jobs.
+                        </div>
+                    {% endif %}
+                    
+                    <a href="javascript:history.back()" class="btn btn-secondary mt-3">
+                        <i class="fas fa-arrow-left me-2"></i>Back
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <!-- Company Info Card -->
+            <div class="card mb-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-building me-2"></i>Company Information</h5>
+                </div>
+                <div class="card-body">
+                    <h6>{{ job.recruiter.full_name }}</h6>
+                    <p class="text-muted small mb-0">
+                        <i class="fas fa-envelope me-1"></i> {{ job.recruiter.email }}
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Quick Info Card -->
+            <div class="card mb-3">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Quick Info</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li class="mb-3">
+                            <i class="fas fa-users text-primary me-2"></i>
+                            <strong>Applications:</strong> 
+                            <span class="badge bg-primary rounded-pill">{{ job.applications|length }}</span>
+                        </li>
+                        <li class="mb-3">
+                            <i class="fas fa-clock text-primary me-2"></i>
+                            <strong>Status:</strong> 
+                            {% if job.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Closed</span>
+                            {% endif %}
+                        </li>
+                        <li class="mb-3">
+                            <i class="fas fa-calendar-alt text-primary me-2"></i>
+                            <strong>Posted:</strong> {{ job.posted_date.strftime('%B %d, %Y') }}
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Tips Card -->
+            <div class="card bg-light">
+                <div class="card-body">
+                    <h6><i class="fas fa-lightbulb text-warning me-2"></i>Application Tips</h6>
+                    <ul class="small mb-0">
+                        <li>Upload your resume in PDF format</li>
+                        <li>Write a personalized cover letter</li>
+                        <li>Check your ATS score before applying</li>
+                        <li>Ensure all information is accurate</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('resumeFile');
+    const browseBtn = document.getElementById('browseBtn');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileName = document.getElementById('fileName');
+    const removeFileBtn = document.getElementById('removeFileBtn');
+    const newResumeSection = document.getElementById('newResumeSection');
+    const useExistingRadio = document.getElementById('useExistingResume');
+    const uploadNewRadio = document.getElementById('uploadNewResume');
+    const applyForm = document.getElementById('applyForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const termsCheck = document.getElementById('termsCheck');
+    const matchScorePreview = document.getElementById('matchScorePreview');
+    
+    // Handle resume option toggle
+    if (useExistingRadio && uploadNewRadio) {
+        useExistingRadio.addEventListener('change', function() {
+            if (this.checked) {
+                newResumeSection.style.display = 'none';
+                fileInput.required = false;
+            }
+        });
+        
+        uploadNewRadio.addEventListener('change', function() {
+            if (this.checked) {
+                newResumeSection.style.display = 'block';
+            }
+        });
+    }
+    
+    // Prevent default drag behaviors
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        if (uploadArea) {
+            uploadArea.addEventListener(eventName, preventDefaults, false);
+        }
+        document.body.addEventListener(eventName, preventDefaults, false);
+    });
+
+    // Highlight drop area
+    ['dragenter', 'dragover'].forEach(eventName => {
+        if (uploadArea) {
+            uploadArea.addEventListener(eventName, highlight, false);
+        }
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        if (uploadArea) {
+            uploadArea.addEventListener(eventName, unhighlight, false);
+        }
+    });
+
+    // Handle dropped files
+    if (uploadArea) {
+        uploadArea.addEventListener('drop', handleDrop, false);
+    }
+    
+    // Handle browse button click
+    if (browseBtn) {
+        browseBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+    }
+
+    // Handle file selection
+    if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFiles(e.target.files);
+            }
+        });
+    }
+    
+    // Handle remove file
+    if (removeFileBtn) {
+        removeFileBtn.addEventListener('click', function() {
+            fileInput.value = '';
+            fileInfo.style.display = 'none';
+            uploadArea.style.display = 'block';
+        });
+    }
+    
+    // Calculate match score (simulated)
+    function calculateMatchScore() {
+        // This would normally call an API
+        const score = Math.floor(Math.random() * 30) + 70; // Random score between 70-100
+        document.getElementById('matchScore').innerText = score + '%';
+        
+        // Color code based on score
+        const matchScoreSpan = document.getElementById('matchScore');
+        if (score >= 85) {
+            matchScoreSpan.className = 'text-success fw-bold';
+        } else if (score >= 70) {
+            matchScoreSpan.className = 'text-warning fw-bold';
+        } else {
+            matchScoreSpan.className = 'text-danger fw-bold';
+        }
+        
+        matchScorePreview.style.display = 'block';
+    }
+    
+    // Calculate match score when resume is selected
+    if (fileInput) {
+        fileInput.addEventListener('change', calculateMatchScore);
+    }
+    if (useExistingRadio) {
+        useExistingRadio.addEventListener('change', calculateMatchScore);
+    }
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    function highlight() {
+        if (uploadArea) {
+            uploadArea.classList.add('dragover');
+        }
+    }
+
+    function unhighlight() {
+        if (uploadArea) {
+            uploadArea.classList.remove('dragover');
+        }
+    }
+
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        
+        if (files.length) {
+            handleFiles(files);
+        }
+    }
+
+    function handleFiles(files) {
+        const file = files[0];
+        
+        if (file.type !== 'application/pdf') {
+            alert('Please upload a PDF file only.');
+            return;
+        }
+
+        if (file.size > 16 * 1024 * 1024) {
+            alert('File size must be less than 16MB.');
+            return;
+        }
+
+        // Update UI
+        fileName.textContent = file.name;
+        fileInfo.style.display = 'block';
+        if (uploadArea) {
+            uploadArea.style.display = 'none';
+        }
+        
+        // Set file to input
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        fileInput.files = dataTransfer.files;
+        
+        // If this is a new upload, auto-select the "upload new" option
+        if (uploadNewRadio) {
+            uploadNewRadio.checked = true;
+            newResumeSection.style.display = 'block';
+        }
+    }
+    
+    // Form validation
+    if (applyForm) {
+        applyForm.addEventListener('submit', function(e) {
+            if (!termsCheck.checked) {
+                e.preventDefault();
+                alert('Please confirm that the information provided is accurate.');
+                return;
+            }
+            
+            // Check if resume is selected
+            if (uploadNewRadio && uploadNewRadio.checked && !fileInput.files.length) {
+                e.preventDefault();
+                alert('Please select a resume file to upload.');
+                return;
+            }
+            
+            // Disable submit button to prevent double submission
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Submitting...';
+        });
+    }
+});
+</script>
+{% endblock %}

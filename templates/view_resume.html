@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}View Resume{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow animated">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-file-alt me-2"></i>Your Resume</h4>
+                    <div>
+                        <span class="badge bg-light text-dark me-2">ATS Score: {{ resume.ats_score|round(1) }}%</span>
+                        <a href="{{ url_for('verify_document', doc_type='resume', doc_id=resume.id) }}" class="btn btn-sm btn-light">
+                            <i class="fas fa-link me-1"></i>Verify
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Personal Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-8">
+                            <h3>{{ resume.full_name }}</h3>
+                            <p class="text-muted mb-1"><i class="fas fa-envelope me-2"></i>{{ resume.email }}</p>
+                            <p class="text-muted mb-1"><i class="fas fa-phone me-2"></i>{{ resume.phone }}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Summary -->
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Professional Summary</h5>
+                        <p>{{ resume.summary }}</p>
+                    </div>
+                    
+                    <!-- Skills -->
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Skills</h5>
+                        {% for skill in skills %}
+                            <span class="badge bg-primary me-2 mb-2">{{ skill }}</span>
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- Work Experience -->
+                    {% if experience %}
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Work Experience</h5>
+                        {% for exp in experience %}
+                        <div class="mb-3">
+                            <h6 class="mb-1">{{ exp.title }}</h6>
+                            <p class="text-muted mb-1">{{ exp.company }} | {{ exp.duration }}</p>
+                            <p>{{ exp.description }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Education -->
+                    {% if education %}
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Education</h5>
+                        {% for edu in education %}
+                        <div class="mb-2">
+                            <h6 class="mb-1">{{ edu.degree }}</h6>
+                            <p class="text-muted">{{ edu.institution }} | {{ edu.year }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Certifications -->
+                    {% if certifications %}
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Certifications</h5>
+                        {% for cert in certifications %}
+                            <span class="badge bg-success me-2 mb-2">{{ cert }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Languages -->
+                    {% if languages %}
+                    <div class="mb-4">
+                        <h5 class="border-bottom pb-2">Languages</h5>
+                        {% for lang in languages %}
+                            <span class="badge bg-info me-2 mb-2">{{ lang }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- AI Suggestions -->
+                    {% if suggestions %}
+                    <div class="alert alert-info mt-4">
+                        <h6><i class="fas fa-robot me-2"></i>AI Improvement Suggestions</h6>
+                        <ul class="mb-0">
+                            {% for suggestion in suggestions %}
+                                <li>{{ suggestion }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Blockchain Information -->
+                    <div class="mt-4 p-3 bg-light rounded">
+                        <small class="text-muted">
+                            <i class="fas fa-link me-1"></i>
+                            Blockchain Hash: {{ resume.blockchain_hash[:20] }}...
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <a href="{{ url_for('candidate_dashboard') }}" class="btn btn-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
